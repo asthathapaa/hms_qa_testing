@@ -46,6 +46,22 @@ export const patientRegister = catchAsyncErrors(async (req, res, next) => {
       lastName: user.lastName,
       email: user.email,
       role: user.role,
-    },
+      },
+    });
   });
-});
+  
+  export const login = catchAsyncErrors(async (req, res, next) => {
+    const { email, password } = req.body;
+      if (!email || !password) {
+        return next(new ErrorHandler("Please Fill Full Form!", 400));
+      }
+      if(password !== confirmPassword) {
+        return next(new ErrorHandler("Password and Confirm Password do not match!", 400));
+      }
+      const user = await User.findOne({ email }).select("+password");
+        if (!user) {
+            return next(new ErrorHandler("Invalid Email or Password!", 401));
+        }
+        const isPasswordMatched = await user.comparePassword(password);
+    });
+
