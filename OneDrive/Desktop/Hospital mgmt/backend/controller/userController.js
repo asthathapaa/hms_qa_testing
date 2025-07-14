@@ -2,6 +2,7 @@ import { catchAsyncErrors } from "../middlewares/catchAsyncErrors.js";
 import { User } from "../models/userSchema.js";
 import ErrorHandler from "../middlewares/error.js";
 import { generateToken } from "../utils/jwtToken.js";
+// import {user} from "../models/userSchema.js";
 import cloudinary from "cloudinary";
 
 export const patientRegister = catchAsyncErrors(async (req, res, next) => {
@@ -103,3 +104,108 @@ export const addNewAdmin = catchAsyncErrors(async (req, res, next) => {
   });
 });
 
+export const getAllDoctors = catchAsyncErrors(async (req, res, next) => {
+  const doctors = await User.find({ role: "Doctor" });
+  if (doctors.length === 0) {
+    return next(new ErrorHandler("No Doctors Found!", 404));
+  }
+  res.status(200).json({
+    success: true,
+    doctors,
+  });
+});
+
+export const getUserDetails = catchAsyncErrors(async (req, res, next) => {
+    const user = req.user;
+    res.status(200).json({
+        success: true,
+        user,
+    });
+});
+
+export const logoutAdmin = catchAsyncErrors(async (req, res, next) => { 
+  res
+    .status(200)
+    .cookie("adminToken", null, {
+      expires: new Date(Date.now()),
+      httpOnly: true,
+    })
+    .json({
+      success: true,
+      message: "Admin Logged Out Successfully!",
+    });
+});
+
+export const logoutPatient = catchAsyncErrors(async (req, res, next) => { 
+  res
+    .status(200)
+    .cookie("patientToken", null, {
+      expires: new Date(Date.now()),
+      httpOnly: true,
+    })
+    .json({
+      success: true,
+      message: "Admin Logged Out Successfully!",
+    });
+});
+
+export const addNewDoctor = catchAsyncErrors(async (req, res, next) => {
+  if(!req.files || req.files.length === 0) {
+    return next(new ErrorHandler("Please Upload Doctor's Avatar!", 400));
+  } 
+  const {docAvatar} = req.files;
+  const allowedFormats = ["image/png", "image/jpg", "image/jpeg"];
+  if (!allowedFormats.includes(docAvatar.mimetype)) {
+    return next(new ErrorHandler("Please Upload Valid Image Format!", 400));
+  }
+  const {firstName, lastName, email, phone, nic, dob, gender, password, doctorDepartment} = req.body;
+  if(!firstName ||
+     !lastName ||
+     !email ||
+     !phone ||
+     !nic ||
+     !dob ||
+     !gender ||
+     !password ||
+     !doctorDepartment){
+        return next(new ErrorHandler("Please Fill Full Form!", 400));
+  }
+  const isRegistered = await User.findOne({ email});
+  if (isRegistered) {
+    return next(new ErrorHandler(`${isRegistered.role} already registered with this email!`, 400));
+  }
+  const cloudinaryResponse = await cloudinary.uploader.upload(
+    docAvatar.tempFilePath
+  );
+  if (!cloudinaryResponse || cloudinaryResponse.error) {
+    console.error(
+      "Cloudinary Error:",
+      cloudinaryResponse.error || "Unknown Cloudinary error"
+    );
+    return next(
+      new ErrorHandler("Failed To Upload Doctor Avatar To Cloudinary", 500)
+    );
+  }
+  const doctor = await User.create({
+    firstName, 
+    lastName, 
+    email, 
+    phone, 
+    nic, 
+    dob, 
+    gender, 
+    password, 
+    doctorDepartment, 
+    role: "Doctor", 
+    docAvatar: {
+        public_id: cloudinaryResponse.public_id,
+        url: cloudinaryResponse.secure_url,
+    }
+});
+
+  res.status(200).json({
+    success: true,
+    message: "New Doctor Registered",
+    doctor,
+  });
+});

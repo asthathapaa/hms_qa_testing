@@ -1,8 +1,9 @@
 import express from 'express';
-import { patientRegister } from '../controller/userController.js';
+import { getUserDetails, logoutAdmin, patientRegister, logoutPatient, addNewDoctor} from '../controller/userController.js';
 import { login } from '../controller/userController.js';
 import { addNewAdmin } from '../controller/userController.js'; 
 import { isAdminAuthenticated, isPatientAuthenticated} from '../middlewares/auth.js';
+import { getAllDoctors } from '../controller/userController.js';
 import { catchAsyncErrors } from '../middlewares/catchAsyncErrors.js';
 
 const router = express.Router();
@@ -10,5 +11,12 @@ const router = express.Router();
 router.post('/patient/register', patientRegister);
 router.post('/login', login);
 router.post('/admin/addnew', isAdminAuthenticated, addNewAdmin);
+// router.post("/doctor/addnew", isAdminAuthenticated, addNewDoctor);
+router.get("/doctors", getAllDoctors);
+router.get("/admin/me", isAdminAuthenticated, getUserDetails);
+router.get("/patient/me", isPatientAuthenticated, getUserDetails);
+router.get("/admin/logout", isAdminAuthenticated, logoutAdmin);
+router.get("/patient/logout", isPatientAuthenticated, logoutPatient);
+router.post("/doctor/addnew", isAdminAuthenticated, addNewDoctor);
 
 export default router;
