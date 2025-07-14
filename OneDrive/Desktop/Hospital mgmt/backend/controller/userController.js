@@ -3,7 +3,7 @@ import { User } from "../models/userSchema.js";
 import ErrorHandler from "../middlewares/error.js";
 
 export const patientRegister = catchAsyncErrors(async (req, res, next) => {
-  const { firstName, lastName, email, phone, nic, dob, gender, password } = req.body;
+  const { firstName, lastName, email, phone, nic, dob, gender, password, confirmPassword } = req.body;
 
   if (
     !firstName ||
@@ -13,9 +13,14 @@ export const patientRegister = catchAsyncErrors(async (req, res, next) => {
     !nic ||
     !dob ||
     !gender ||
-    !password
+    !password ||
+    !confirmPassword
   ) {
     return next(new ErrorHandler("Please Fill Full Form!", 400));
+  }
+
+  if(password !== confirmPassword) {
+    return next(new ErrorHandler("Password and Confirm Password do not match!", 400));
   }
 
   const isRegistered = await User.findOne({ email });
@@ -35,8 +40,6 @@ export const patientRegister = catchAsyncErrors(async (req, res, next) => {
     role: "Patient",
   });
 
-  console.log("User created:", user); // Debug
-
   res.status(201).json({
     success: true,
     message: "User Registered!",
@@ -46,22 +49,40 @@ export const patientRegister = catchAsyncErrors(async (req, res, next) => {
       lastName: user.lastName,
       email: user.email,
       role: user.role,
-      },
-    });
+    },
   });
-  
-  export const login = catchAsyncErrors(async (req, res, next) => {
-    const { email, password } = req.body;
-      if (!email || !password) {
-        return next(new ErrorHandler("Please Fill Full Form!", 400));
-      }
-      if(password !== confirmPassword) {
-        return next(new ErrorHandler("Password and Confirm Password do not match!", 400));
-      }
-      const user = await User.findOne({ email }).select("+password");
-        if (!user) {
-            return next(new ErrorHandler("Invalid Email or Password!", 401));
-        }
-        const isPasswordMatched = await user.comparePassword(password);
-    });
+  });
 
+export const login = catchAsyncErrors(async (req, res, next) => {
+  const { email, password, role } = req.body;
+  
+  if (!email || !password || !role) {
+    return next(new ErrorHandler("Please Fill Full Form!", 400));
+  }
+
+  const user = await User.findOne({ email }).select("+password");
+  if (!user) {
+    return next(new ErrorHandler("Invalid Email or Password!", 401));
+  }
+
+  const isPasswordMatched = await user.comparePassword(password);
+  if(!isPasswordMatched) {
+    return next(new ErrorHandler("Invalid Email or Password!", 401));
+  }
+
+  if(role !== user.role) {
+    return next(new ErrorHandler(`User with provided email and ${role} role not found!`, 400));
+  }
+
+  res.status(200).json({
+    success: true,
+    message: "User Logged In Successfully!",
+    user: {
+      id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      role: user.role,
+    },
+  });
+});
